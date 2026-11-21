@@ -1,22 +1,22 @@
 #!/usr/bin/env python3
 """ダブルチェックん 医薬品マスター パイプライン
 
-MEDIS-DC が公開する 2 つのデータソースを監視し、GTIN → 医薬品名 を引くための
-SQLite データベースを生成する。標準ライブラリのみで動作する。
+MEDIS-DC 医薬品コード登録システムの無償公開データを監視し、GTIN → 医薬品名 を
+引くための SQLite データベースを生成する。標準ライブラリのみで動作する。
 
   データソース
     medhot : 医薬品コード登録システム  https://medhot.medd.jp/view_download
              全件：調剤包装単位・販売包装単位・元梱包装単位コードファイル A_YYYYMMDD_2.zip
-    hot    : 医薬品HOTコードマスター    https://www2.medis.or.jp/hcode/
-             HOT13 販売包装単位コード付版 hYYYYMMDD_h.zip（製造会社・販売会社の補完に使用）
+    （医薬品HOTコードマスターによる製造会社・販売会社の補完は 2026-11 に廃止。
+      MEDIS の使用許諾を「医薬品コード（無償版）」のみに絞ったため。
+      DB の manufacturer / seller 列はスキーマ互換のため残し、空文字で出力する）
 
   サブコマンド
-    check                    2 サイトの最新版日付を取得し JSON で出力
-    build --out DIR          最新版（または --medhot-date/--hot-date 指定版）から DB を生成
+    check                    最新版日付を取得し JSON で出力
+    build --out DIR          最新版（または --medhot-date 指定版）から DB を生成
     verify --db FILE         生成済み DB の妥当性検査
 
-出典: 医薬品HOTコードマスターは、厚生労働省の委託を受けて、
-      一般財団法人医療情報システム開発センターにより作成されたものである。
+出典: 医薬品コードは、一般財団法人医療情報システム開発センターにより作成されたものである。
 """
 from __future__ import annotations
 
@@ -43,14 +43,9 @@ MEDHOT_PAGE = "https://medhot.medd.jp/view_download"
 MEDHOT_ZIP = "https://medhot.medd.jp/csv/A_{date}_2.zip"
 MEDHOT_RE = re.compile(r"A_(\d{8})_2\.zip")
 
-HOT_PAGE = "https://www2.medis.or.jp/hcode/"
-HOT_ZIP = "https://www2.medis.or.jp/hcode/moto_data/h{date}_h.zip"
-HOT_RE = re.compile(r"moto_data/h(\d{8})_h\.zip")
 
-ATTRIBUTION = (
-    "医薬品HOTコードマスターは、厚生労働省の委託を受けて、"
-    "一般財団法人医療情報システム開発センターにより作成されたものである。"
-)
+# MEDIS 使用許諾通知書（2026-11-17、医薬品コード（無償版）、許諾期間 2026-11-14〜2027-03-31）の指定文言
+ATTRIBUTION = "医薬品コードは、一般財団法人医療情報システム開発センターにより作成されたものである。"
 
 # 医薬品コード登録システム ファイル②（44 列）の列番号（0 始まり）
 class M:
@@ -74,14 +69,6 @@ class M:
     DISCONTINUED = 42
     LAST_LOT_EXPIRY = 43
     NCOLS = 44
-
-# HOT13 販売包装単位コード付版（25 列）の列番号
-class H:
-    HOT13 = 0
-    MANUFACTURER = 20
-    SELLER = 21
-    GTIN_SALES = 24
-    NCOLS = 25
 
 LEVEL_DISPENSE, LEVEL_SALES, LEVEL_CASE = 1, 2, 3
 
@@ -134,34 +121,17 @@ def latest_dates() -> dict:
     if not m:
         raise RuntimeError("medhot: ダウンロードページから A_YYYYMMDD_2.zip を検出できません（ページ構造が変わった可能性）")
     out["medhot_date"] = m[-1]
-
-    html = fetch(HOT_PAGE).decode("cp932", errors="replace")
-    h = sorted(set(HOT_RE.findall(html)))
-    if not h:
-        raise RuntimeError("hot: トップページから hYYYYMMDD_h.zip を検出できません（ページ構造が変わった可能性）")
-    out["hot_date"] = h[-1]
     return out
 
 
 # ---------------------------------------------------------------- build
-def build_db(medhot_zip: bytes, hot_zip: bytes | None, medhot_date: str, hot_date: str | None, out_dir: Path) -> dict:
+def build_db(medhot_zip: bytes, medhot_date: str, out_dir: Path) -> dict:
     rows = read_csv_from_zip(medhot_zip, re.compile(r"A_\d{8}_2\.txt$", re.I), M.NCOLS)
     header, body = rows[0], rows[1:]
     if header[M.GTIN_DISPENSE] != "調剤包装単位コード" or header[M.GTIN_SALES] != "販売包装単位コード":
         raise RuntimeError(f"medhot ヘッダーが想定と異なります: {header[M.GTIN_DISPENSE]!r}, {header[M.GTIN_SALES]!r}")
     log(f"medhot rows={len(body)}")
 
-    # HOT から 販売包装単位コード → (製造会社, 販売会社)
-    hot_seller: dict[str, tuple[str, str]] = {}
-    if hot_zip is not None:
-        hrows = read_csv_from_zip(hot_zip, re.compile(r"MEDIS\d{8}_h\.txt$", re.I), H.NCOLS)
-        if hrows[0][H.GTIN_SALES] != "販売包装単位コード":
-            raise RuntimeError(f"hot ヘッダーが想定と異なります: {hrows[0][H.GTIN_SALES]!r}")
-        for r in hrows[1:]:
-            g = r[H.GTIN_SALES].strip()
-            if g and g not in hot_seller:
-                hot_seller[g] = (r[H.MANUFACTURER].strip(), r[H.SELLER].strip())
-        log(f"hot rows={len(hrows) - 1} sellers={len(hot_seller)}")
 
     # 1 GTIN につき 1 レコードに正規化。優先: 販売中止でない > 更新日が新しい > 先勝ち
     candidates: dict[str, list[tuple[tuple, dict]]] = defaultdict(list)
@@ -179,10 +149,8 @@ def build_db(medhot_zip: bytes, hot_zip: bytes | None, medhot_date: str, hot_dat
             "last_lot_expiry": r[M.LAST_LOT_EXPIRY].strip(),
             "updated_on": r[M.UPDATED].strip(),
         }
-        sales_gtin = r[M.GTIN_SALES].strip()
-        manu, seller = hot_seller.get(sales_gtin, ("", ""))
-        base["manufacturer"] = manu
-        base["seller"] = seller
+        base["manufacturer"] = ""
+        base["seller"] = ""
         rank = (1 if base["discontinued_on"] else 0, -int(base["updated_on"] or 0))
 
         for level, idx, qty in (
@@ -250,12 +218,10 @@ def build_db(medhot_zip: bytes, hot_zip: bytes | None, medhot_date: str, hot_dat
         "schema_version": str(SCHEMA_VERSION),
         "source_date": medhot_date,
         "medhot_date": medhot_date,
-        "hot_date": hot_date or "",
         "built_at": built_at,
         "record_count": str(stats["records"]),
         "attribution": ATTRIBUTION,
         "source_medhot": MEDHOT_PAGE,
-        "source_hot": HOT_PAGE,
     }
     con.executemany("INSERT INTO meta VALUES (?,?)", meta.items())
     con.commit()
@@ -314,9 +280,7 @@ def main(argv: list[str] | None = None) -> int:
     b = sub.add_parser("build", help="SQLite を生成")
     b.add_argument("--out", type=Path, default=Path("dist"))
     b.add_argument("--medhot-date", help="YYYYMMDD（省略時は最新）")
-    b.add_argument("--hot-date", help="YYYYMMDD（省略時は最新。'none' で HOT を使わない）")
     b.add_argument("--medhot-zip", type=Path, help="ローカル ZIP を使う（テスト用）")
-    b.add_argument("--hot-zip", type=Path, help="ローカル ZIP を使う（テスト用）")
 
     v = sub.add_parser("verify", help="DB を検査")
     v.add_argument("--db", type=Path, required=True)
@@ -329,24 +293,13 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if a.cmd == "build":
-        dates = {}
-        if not (a.medhot_date and a.hot_date):
-            dates = latest_dates()
-        medhot_date = a.medhot_date or dates["medhot_date"]
-        hot_date = None if a.hot_date == "none" else (a.hot_date or dates["hot_date"])
+        medhot_date = a.medhot_date or latest_dates()["medhot_date"]
         if a.medhot_zip:
             medhot_zip = a.medhot_zip.read_bytes()
         else:
             log(f"download {MEDHOT_ZIP.format(date=medhot_date)}")
             medhot_zip = fetch(MEDHOT_ZIP.format(date=medhot_date))
-        hot_zip = None
-        if hot_date:
-            if a.hot_zip:
-                hot_zip = a.hot_zip.read_bytes()
-            else:
-                log(f"download {HOT_ZIP.format(date=hot_date)}")
-                hot_zip = fetch(HOT_ZIP.format(date=hot_date))
-        info = build_db(medhot_zip, hot_zip, medhot_date, hot_date, a.out)
+        info = build_db(medhot_zip, medhot_date, a.out)
         print(json.dumps(info, ensure_ascii=False, indent=2))
         return 0
 

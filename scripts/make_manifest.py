@@ -16,7 +16,6 @@ def main() -> int:
         "schema_version": int(info["schema_version"]),
         "source_date": info["source_date"],
         "medhot_date": info["medhot_date"],
-        "hot_date": info["hot_date"],
         "built_at": info["built_at"],
         "record_count": info["record_count"],
         "level_counts": info["level_counts"],

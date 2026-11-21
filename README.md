@@ -9,9 +9,12 @@
 | ソース | URL | 用途 |
 |---|---|---|
 | 医薬品コード登録システム 全件ファイル②（調剤・販売・元梱包装単位コード） | https://medhot.medd.jp/view_download | GTIN → 販売名・規格・包装・メーカー |
-| 医薬品HOTコードマスター HOT13 販売包装単位コード付版 | https://www2.medis.or.jp/hcode/ | 製造会社・販売会社の補完 |
 
-出典: 医薬品HOTコードマスターは、厚生労働省の委託を受けて、一般財団法人医療情報システム開発センターにより作成されたものである。
+医薬品HOTコードマスターによる製造会社・販売会社の補完は 2026-11 に廃止（MEDIS の使用許諾を「医薬品コード（無償版）」のみに絞ったため）。
+
+出典: 医薬品コードは、一般財団法人医療情報システム開発センターにより作成されたものである。
+
+使用許諾: 医薬品コード（無償版）、許諾期間 2026-11-14〜2027-03-31（年度ごとに再申請）。
 
 このリポジトリは MEDIS の公開データを加工（データベース形式に変換）したものを配布します。加工後のデータの内容について MEDIS-DC は責任を負いません。
 
@@ -32,7 +35,7 @@
 
 ```sql
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
--- schema_version, source_date, medhot_date, hot_date, built_at, record_count, attribution
+-- schema_version, source_date, medhot_date, built_at, record_count, attribution
 
 CREATE TABLE drugs (
   gtin            TEXT PRIMARY KEY,  -- 14 桁
@@ -44,8 +47,8 @@ CREATE TABLE drugs (
   category        TEXT,              -- 内用薬/注射薬/外用薬/歯科用薬
   dosage_form     TEXT,              -- 剤形
   maker           TEXT,              -- データ登録企業（略称）
-  manufacturer    TEXT,              -- 製造会社（HOT から補完、無い場合は空）
-  seller          TEXT,              -- 販売会社（HOT から補完、無い場合は空）
+  manufacturer    TEXT,              -- 製造会社（2026-11 以降は常に空。互換のため残置）
+  seller          TEXT,              -- 販売会社（2026-11 以降は常に空。互換のため残置）
   yj_code         TEXT,              -- 薬価コード
   discontinued_on TEXT,              -- 販売中止年月日 YYYYMMDD
   last_lot_expiry TEXT,              -- 最終ロット使用期限 YYYYMM

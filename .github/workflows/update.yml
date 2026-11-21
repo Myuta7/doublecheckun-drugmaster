@@ -36,17 +36,14 @@ jobs:
           latest=$(python3 scripts/drugmaster.py check)
           echo "latest=$latest"
           medhot=$(echo "$latest" | python3 -c 'import sys,json;print(json.load(sys.stdin)["medhot_date"])')
-          hot=$(echo "$latest" | python3 -c 'import sys,json;print(json.load(sys.stdin)["hot_date"])')
           cur_medhot=$(python3 -c 'import json;print(json.load(open("state.json")).get("medhot_date",""))')
-          cur_hot=$(python3 -c 'import json;print(json.load(open("state.json")).get("hot_date",""))')
           echo "medhot=$medhot" >> "$GITHUB_OUTPUT"
-          echo "hot=$hot" >> "$GITHUB_OUTPUT"
-          if [ "${{ inputs.force }}" = "true" ] || [ "$medhot" != "$cur_medhot" ] || [ "$hot" != "$cur_hot" ]; then
+          if [ "${{ inputs.force }}" = "true" ] || [ "$medhot" != "$cur_medhot" ]; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
-            echo "New version detected: medhot $cur_medhot -> $medhot, hot $cur_hot -> $hot"
+            echo "New version detected: medhot $cur_medhot -> $medhot"
           else
             echo "changed=false" >> "$GITHUB_OUTPUT"
-            echo "No change (medhot=$medhot, hot=$hot)"
+            echo "No change (medhot=$medhot)"
           fi
 
       - name: Build SQLite
@@ -54,8 +51,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 scripts/drugmaster.py build --out dist \
-            --medhot-date "${{ steps.check.outputs.medhot }}" \
-            --hot-date "${{ steps.check.outputs.hot }}"
+            --medhot-date "${{ steps.check.outputs.medhot }}"
           python3 scripts/drugmaster.py verify --db dist/drugmaster.sqlite
 
       - name: Publish release and manifest
@@ -72,17 +68,17 @@ jobs:
           else
             gh release create "$tag" dist/drugmaster.sqlite.gz dist/build-info.json \
               --title "医薬品マスター ${{ steps.check.outputs.medhot }} 版" \
-              --notes "medhot ${{ steps.check.outputs.medhot }} / HOT ${{ steps.check.outputs.hot }}。$(python3 -c 'import json;d=json.load(open("dist/build-info.json"));print(f"records={d[\"record_count\"]} dispense={d[\"level_counts\"][\"dispense\"]} sales={d[\"level_counts\"][\"sales\"]} case={d[\"level_counts\"][\"case\"]}")')"
+              --notes "medhot ${{ steps.check.outputs.medhot }}。$(python3 -c 'import json;d=json.load(open("dist/build-info.json"));print(f"records={d[\"record_count\"]} dispense={d[\"level_counts\"][\"dispense\"]} sales={d[\"level_counts\"][\"sales\"]} case={d[\"level_counts\"][\"case\"]}")')"
           fi
           python3 - <<'EOF'
           import json
-          json.dump({"medhot_date": "${{ steps.check.outputs.medhot }}", "hot_date": "${{ steps.check.outputs.hot }}"},
+          json.dump({"medhot_date": "${{ steps.check.outputs.medhot }}"},
                     open("state.json", "w"), ensure_ascii=False, indent=2)
           EOF
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add state.json manifest.json
-          git commit -m "Publish drug master ${{ steps.check.outputs.medhot }} (HOT ${{ steps.check.outputs.hot }})"
+          git commit -m "Publish drug master ${{ steps.check.outputs.medhot }}"
           git push
 
       - name: Open issue on failure
