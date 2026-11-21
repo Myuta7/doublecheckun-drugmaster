@@ -2,8 +2,7 @@
   "schema_version": 1,
   "source_date": "20261031",
   "medhot_date": "20261031",
-  "hot_date": "20261031",
-  "built_at": "2026-11-09T05:51:07Z",
+  "built_at": "2026-11-21T13:53:13Z",
   "record_count": 129468,
   "level_counts": {
     "dispense": 41949,
@@ -11,9 +10,9 @@
     "case": 31955
   },
   "db_url": "https://github.com/Myuta7/doublecheckun-drugmaster/releases/download/v20261031/drugmaster.sqlite.gz",
-  "db_gz_bytes": 3376262,
-  "db_bytes": 26316800,
-  "sha256_gz": "0ca15631352490f3b22ac64af7affa3c1b6800bef2e1d7c746ad8b61f3ccd9a2",
-  "sha256_db": "716cda45e536260080a6e7affceffe5ad76de0d2ed6e81924a501900b2486669",
-  "attribution": "医薬品HOTコードマスターは、厚生労働省の委託を受けて、一般財団法人医療情報システム開発センターにより作成されたものである。"
+  "db_gz_bytes": 3188997,
+  "db_bytes": 22065152,
+  "sha256_gz": "13ff0fe43efe741204cbcb8d6026cb18d8fb0d7b60b17d2f180fb46e4b39d259",
+  "sha256_db": "eb0c058c34e2598161a5ee2e8ccc8b9f666f16871e31c23117e0b71c2a1056f6",
+  "attribution": "医薬品コードは、一般財団法人医療情報システム開発センターにより作成されたものである。"
 }
