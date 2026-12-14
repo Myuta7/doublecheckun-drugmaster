@@ -1,18 +1,18 @@
 {
   "schema_version": 1,
-  "source_date": "20261031",
-  "medhot_date": "20261031",
-  "built_at": "2026-11-21T13:53:13Z",
-  "record_count": 129468,
+  "source_date": "20261130",
+  "medhot_date": "20261130",
+  "built_at": "2026-12-14T13:38:37Z",
+  "record_count": 128946,
   "level_counts": {
-    "dispense": 41949,
-    "sales": 55564,
-    "case": 31955
+    "dispense": 41623,
+    "sales": 55115,
+    "case": 32208
   },
-  "db_url": "https://github.com/Myuta7/doublecheckun-drugmaster/releases/download/v20261031/drugmaster.sqlite.gz",
-  "db_gz_bytes": 3188997,
-  "db_bytes": 22065152,
-  "sha256_gz": "13ff0fe43efe741204cbcb8d6026cb18d8fb0d7b60b17d2f180fb46e4b39d259",
-  "sha256_db": "eb0c058c34e2598161a5ee2e8ccc8b9f666f16871e31c23117e0b71c2a1056f6",
+  "db_url": "https://github.com/Myuta7/doublecheckun-drugmaster/releases/download/v20261130/drugmaster.sqlite.gz",
+  "db_gz_bytes": 3179588,
+  "db_bytes": 21966848,
+  "sha256_gz": "fe242ca4f9c899eaec8c5d1e3ee8e98481a479b590f4e3d08c96a681d1e66557",
+  "sha256_db": "905864dd019f85c3f6dffdad086574743bf9666d0fbad9a52979ff212b5ed6bd",
   "attribution": "医薬品コードは、一般財団法人医療情報システム開発センターにより作成されたものである。"
 }
